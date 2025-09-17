@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sch-registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sch-registry
+  template:
+    metadata:
+      labels:
+        app: sch-registry
+    spec:
+      containers:
+        - name: sch-registry
+          image: confluentinc/cp-schema-registry:7.5.0
+          env:
+            - name: SCHEMA_REGISTRY_HOST_NAME
+              value: sch-registry
+            - name: SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS
+              value: 'kafka-broker:9092'
+            - name: SCHEMA_REGISTRY_LISTENERS
+              value: http://0.0.0.0:8081
+          ports:
+            - containerPort: 8081
+          resources:
+            limits:
+              memory: "400Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sch-registry
+spec:
+  selector:
+    app: sch-registry
+  ports:
+    - protocol: TCP
+      port: 8081
+      targetPort: 8081
+      name: schema-registry

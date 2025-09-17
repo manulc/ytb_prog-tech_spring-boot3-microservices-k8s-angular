@@ -1,0 +1,11 @@
+{
+    "type": "record",
+    "name": "OrderPlacedEvent",
+    "namespace": "com.mlorenzo.microservices.order.event",
+    "fields": [
+        { "name": "orderNumber", "type": "string" },
+        { "name": "customerEmail", "type": "string" },
+        { "name": "customerFirstName", "type": "string" },
+        { "name": "customerLastName", "type": "string" }
+    ]
+}

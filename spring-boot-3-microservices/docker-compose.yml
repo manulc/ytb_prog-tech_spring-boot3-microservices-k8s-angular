@@ -1,0 +1,184 @@
+version: "4"
+
+services:
+  mongodb:
+    container_name: mongodb
+    image: mongo:7.0.5
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=root
+      - MONGO_INITDB_ROOT_PASSWORD=password
+      - MONGO_INITDB_DATABASE=product_service
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./docker/mongodb/data:/data/db
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  inventory-service-mysql:
+    container_name: inventory-service-mysql
+    image: mysql:8.0.3
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql
+    ports:
+      - "3307:3306"
+    volumes:
+      # Para que ejecute nuestro script "init.sql" nada más ejecutarse el contenedor y. así,
+      # crear la base de datos.
+      - ./docker/inventory-service-mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./docker/inventory-service-mysql/data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  order-service-mysql:
+    container_name: order-service-mysql
+    image: mysql:8.0.3
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql
+      MYSQL_DATABASE: order_service
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./docker/order-service-mysql/data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      - ZOOKEEPER_CLIENT_PORT=2181
+      - ZOOKEEPER_TICK_TIME=2000
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+      - "29092:29029"
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+    depends_on:
+      - zookeeper
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.0
+    container_name: schema-registry
+    ports:
+      - "8085:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: 'kafka:29092'
+      SCHEMA_REGISTRY_LISTENERS: http://schema-registry:8081
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+    depends_on:
+      - kafka
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
+    ports:
+      - "8086:8080"
+    environment:
+      KAFKA_CLUSTERS_NAME: local
+      KAFKA_CLUSTERS_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_SCHEMAREGISTRY: http://schema-registry:8081
+      DYNAMIC_CONFIG_ENABLED: 'true'
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+    depends_on:
+      - kafka
+  keycloak:
+    container_name: keycloak
+    image: quay.io/keycloak/keycloak:24.0.1
+    command: ["start-dev","--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8181:8080"
+    volumes:
+      # Usamos este volumen para importar nuestro realm con nuestros clientes que hemos creado y exportado previamente
+      # a un JSON desde la aplicación web de Keycloak. Para ello, debe establecerse la opción "--import-realm".
+      - ./docker/keycloak/realms:/opt/keycloak/data/import
+    deploy:
+      resources:
+        limits:
+          memory: 500M
+  # Loki pertenece al stack Grafana y nos permite centralizar los logs de los servicios
+  loki:
+    image: grafana/loki:main
+    container_name: loki
+    command: [ "-config.file=/etc/loki/local-config.yaml" ]
+    ports:
+      - "3100:3100"
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  prometheus:
+    image: prom/prometheus:v2.46.0
+    container_name: prometheus
+    command:
+      - --enable-feature=exemplar-storage
+      - --config.file=/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  # Tempo pertenece al stack Grafana y es un servidor para la trazabilidad distributida
+  # Nota: Tempo utiliza internamente un servidor Zipkin
+  tempo:
+    image: grafana/tempo:2.2.2
+    container_name: tempo
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./docker/tempo/tempo.yml:/etc/tempo.yaml:ro
+      - ./docker/tempo/data:/tmp/tempo
+    ports:
+      - "3110:3100" # Tempo
+      - "9411:9411" # zipkin
+    deploy:
+      resources:
+        limits:
+          memory: 350M
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: grafana
+    # Variables de entorno para desactivar el proceso de autenticación mediante login. No hacerlo en
+    # un entorno de Producción.
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./docker/grafana:/etc/grafana/provisioning/datasources:ro
+    deploy:
+      resources:
+        limits:
+          memory: 350M

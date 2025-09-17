@@ -1,0 +1,14 @@
+# Indicamos el puerto por el que tiene que esuchar tempo
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    zipkin:
+
+# Para que los datos de las trazas se almacenen en el directorio temporal indicado dentro del contendor de Docker
+storage:
+  trace:
+    backend: local
+    local:
+      path: /tmp/tempo/blocks

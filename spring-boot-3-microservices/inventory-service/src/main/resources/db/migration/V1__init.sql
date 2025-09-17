@@ -1,0 +1,6 @@
+CREATE TABLE inventories
+(
+    id BIGINT(20) PRIMARY KEY AUTO_INCREMENT,
+    sku_code VARCHAR(255) NOT NULL,
+    quantity INT(11) NOT NULL
+);

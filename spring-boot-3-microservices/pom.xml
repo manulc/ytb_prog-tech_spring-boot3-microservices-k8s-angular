@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.4</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+
+    <groupId>com.mlorenzo</groupId>
+    <artifactId>spring-boot-3-microservices</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>spring-boot-3-microservices</name>
+
+    <modules>
+        <module>api-gateway</module>
+        <module>product-service</module>
+        <module>order-service</module>
+        <module>inventory-service</module>
+        <module>notification-service</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <spring-cloud.version>2023.0.1</spring-cloud.version>
+        <!-- mvn spring-boot:build-image -DskipTests -DdockerPassword=<your-docker-hub-token> -->
+        <dockerPassword>${dockerPassword}</dockerPassword>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!-- Nota: En vez de crear un Dockerfile para cada microservicio, vamos a usar
+                     Cloud Native Buildpacks, que viene integrado por defecto en este plugin de
+                     Spring Boot, para generar las imágenes de Docker directamente desde el código
+                     sin tener que crear archivos Dockerfile. Para ello, tenemos que usar el goal
+                     "build-image" de este plugin. -->
+                <!-- mvn spring-boot:build-image -DskipTests -DdockerPassword=<your-docker-hub-token> -->
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- Configuración de las imágenes de Docker generadas por Cloud Native Buildpacks -->
+                    <image>
+                        <!-- Nombre de las imagenes de Docker -->
+                        <name>manulc/prog-tech-microservices-${project.artifactId}</name>
+                        <!-- Si queremos subir automáticamente las imágenes de Docker generadas a nuestro repositorio remoto (DockerHub) -->
+                        <publish>true</publish>
+                    </image>
+                    <!-- Credenciales para subir las imágenes de Docker a nuestro repositorio remoto -->
+                    <docker>
+                        <host>//./pipe/dockerDesktopLinuxEngine</host>
+                        <publishRegistry>
+                            <username>manulc</username>
+                            <password>${dockerPassword}</password>
+                        </publishRegistry>
+                    </docker>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
